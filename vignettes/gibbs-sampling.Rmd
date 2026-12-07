@@ -1,0 +1,73 @@
+---
+title: "Fitting stochastic block models with BayesSBM: Zachary’s karate club"
+output:
+  rmarkdown::html_vignette:
+    toc: false
+vignette: >
+  %\VignetteIndexEntry{Fitting stochastic block models with BayesSBM: Zachary’s karate club}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+The following shows a visualisation of Zachary’s karate club. [Zachary (1977)](https://doi.org/10.1086/jar.33.4.3629752)
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.align = "center",
+                      fig.width = 7.5, fig.height = 5.4, dpi = 130, out.width = "92%")
+pct <- function(x) sprintf("%.1f%%", 100 * x)
+```
+
+```{r data, include=FALSE}
+library(BayesSBM)
+club <- igraph::make_graph("Zachary")
+# Observed affiliations in Zachary's Table 3, using 1-based member IDs.
+hi_members <- c(1:9, 11:14, 17, 18, 20, 22)
+affiliation <- ifelse(seq_len(igraph::vcount(club)) %in% hi_members, "H", "O")
+leaders <- c(1L, 34L)
+igraph::V(club)$label <- replace(affiliation, leaders, c("Mr. Hi", "Officer"))
+igraph::V(club)$color <- ifelse(affiliation == "H", "#85BDE0", "#F0BD57")
+is_leader <- seq_along(affiliation) %in% leaders
+igraph::V(club)$shape <- ifelse(is_leader, "rectangle", "circle")
+igraph::V(club)$size <- ifelse(is_leader, 27, 14)
+igraph::V(club)$label.color <- "#172E39"
+igraph::V(club)$label.cex <- 0.85
+set.seed(88)
+```
+
+```{r observed-network, echo=-1, fig.height=4.7, fig.alt="Friendship network of 34 members. The two rectangular nodes are the leaders, labelled Mr. Hi and Officer. Circles marked H or O show the observed club of each other member.", fig.cap="Rectangles mark the leaders. H and O show which side each member joined."}
+graphics::par(mar = rep(0.5, 4))
+plot(club)
+```
+
+## Fit the network
+
+The default command fits the network for a maximum of 20 clusters and prints
+the three most likely counts under a uniform prior. It initializes this 34-node
+graph with K-means. Above 1,000 nodes, it uses mini-batch K-means.
+
+```{r default-fit}
+fits <- ClustSBM(club)
+```
+The default uncollapsed sampler also returns draws of the cluster proportions and edge probabilities. Use `sampler = "collapsed"` to integrate out these parameters.
+
+The optimal number of clusters can be plotted directly via the function "plot".
+
+```{r network, fig.height=4.8, fig.alt="Karate club members labelled H, O, Mr. Hi and Officer with historical affiliations. Node colors and shapes show the fitted clusters.", fig.cap="Labels show the historical split. Colors and shapes show the fitted clusters."}
+plot(fits)
+```
+
+For networks with 100 or more nodes, the same call shows a cluster atlas.
+
+## Read the selected fit
+
+In the metagraph, thicker edges indicate a higher observed fraction of possible friendships.
+
+```{r metagraph, fig.height=4.3, fig.width=5, fig.alt="Six numbered cluster circles connected by edges of different widths."}
+plot_metagraph(fits, 6)
+```
+
+The connectivity matrix gives the observed percentage of possible friendships within and between clusters. A cluster with one member has a diagonal of 100% by convention. The Nodes column gives the number of members assigned to each cluster.
+
+```{r connectivity-matrix, fig.height=4.3, fig.width=5, fig.alt="Observed friendship percentages within and between the six clusters, with a member count for each row."}
+plot_connectivity_matrix(fits, 6)
+```

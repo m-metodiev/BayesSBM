@@ -1,0 +1,9 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^tools/check-performance\.R$
+^cran-comments\.md$
+^\.gitignore$
+^(.*/)?\.DS_Store$
+^src/.*\.(o|so|dll|dylib)$
+^CRAN-SUBMISSION$
+^README\.Rmd$

@@ -1,0 +1,26 @@
+Package: BayesSBM
+Type: Package
+Title: Gibbs Sampling for Directed and Undirected Stochastic Block Models
+Version: 0.1.0
+Authors@R: c(
+    person("Martin", "Metodiev", role = c("aut", "cre", "cph"),
+           email = "m.metodiev@tutanota.com",
+           comment = c(ORCID = "0009-0000-9432-3756")),
+    person("Pierre", "Latouche", role = "aut"),
+    person("Marie", "Perrot-Dockès", role = "aut"))
+Description: Fits Bernoulli stochastic block models to directed or undirected
+    networks by Gibbs sampling. The default uncollapsed sampler returns
+    draws of cluster proportions and edge probabilities. An optional collapsed
+    sampler integrates out these parameters. Estimates marginal likelihoods for comparing
+    cluster counts using the methods of Metodiev et al. (2026)
+    <doi:10.48550/arXiv.2607.23998>. Returns posterior allocations, their
+    collapsed log joint probabilities, and node membership probabilities
+    after relabelling. Plots show the selected partition and the observed
+    connection densities between its clusters.
+License: GPL (>= 3)
+Encoding: UTF-8
+Imports: ClusterR, graphics, grDevices, igraph, label.switching, Matrix, methods, parallel, Rcpp, stats, thamesblock (>= 0.1.1), withr
+LinkingTo: Rcpp
+Suggests: knitr, pkgload, rmarkdown
+VignetteBuilder: knitr
+Config/roxygen2/version: 8.1.1
