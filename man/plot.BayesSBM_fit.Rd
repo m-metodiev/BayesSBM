@@ -60,8 +60,8 @@ Draw the fitted partition at the vertex or cluster level. The overview combines
 the cluster atlas and the matrix of observed tie percentages.
 }
 \details{
-Uses the highest-scoring retained allocation among those with the
-most occupied clusters. The individual-vertex plot draws each vertex in the color of its selected cluster, with
+Uses the stored \code{membership} vector chosen by \code{membership_method}
+during fitting. The individual-vertex plot draws each vertex in the color of its selected cluster, with
 a matching shape in the legend. The first 20 clusters have distinct node shapes.
 The shapes repeat in the same order for larger cluster counts. Displayed cluster numbers start at 1.
 Call \code{plot_metagraph(fit)} to draw one vertex per cluster. For a

@@ -334,7 +334,7 @@ if (identical(args[1], "benchmark")) {
     graph <- igraph::graph_from_adjacency_matrix(A, mode=if (directed) "directed" else "undirected")
     start <- rep_len(0:3,n)
     run <- function() ClustSBM(graph, G, init=list(start), iterations=800L, burnin=100L,
-                               n_dirichlet=rep_len(c(.3,.7,1),G), seed=217L, progress=FALSE,
+                               n0=.7, seed=217L, progress=FALSE,
                                estimate_evidence=FALSE, relabel=FALSE)
     times <- replicate(5L, system.time(fit <- run())[["elapsed"]])
     print(data.frame(n, directed, G, seconds=median(times)))
@@ -402,7 +402,7 @@ if (identical(args[1], "benchmark")) {
       diag(A) <- 0L
       graph <- igraph::graph_from_adjacency_matrix(A,mode=if (directed) "directed" else "undirected")
       fit <- function() {
-        invisible(capture.output(out <- ClustSBM(graph,2L,init=list(z),n_dirichlet=c(1,.7),
+        invisible(capture.output(out <- ClustSBM(graph,2L,init=list(z),n0=.7,
             iterations=10000L,burnin=2000L,chains=10L,seed=217L,
             estimate_evidence=FALSE,progress=FALSE)))
         out

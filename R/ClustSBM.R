@@ -402,7 +402,7 @@
 #' @param iterations Number of sweeps to retain after burn-in, per chain.
 #' @param nb_rep_init Number of K-means starts per chain.
 #' @param a0 Common positive shape of the symmetric beta prior for block probabilities.
-#' @param n_dirichlet Vector of Dirichlet shapes in cluster-label order.
+#' @param alpha Vector of Dirichlet shapes in cluster-label order.
 #' @param burnin Number of initial sweeps to discard.
 #' @param progress Optional callback for completed sweeps.
 #' @param sampler Gibbs kernel, either collapsed or uncollapsed.
@@ -414,7 +414,7 @@
 #' @return Raw sampler list containing allocations, collapsed scores, occupancy and optional
 #'   parameter draws.
 #' @noRd
-.sample_allocations <- function(net,G,init,iterations,nb_rep_init,a0,n_dirichlet,burnin,progress=NULL,
+.sample_allocations <- function(net,G,init,iterations,nb_rep_init,a0,alpha,burnin,progress=NULL,
                                 sampler="uncollapsed",keep_parameters=TRUE,seed=NULL,capture_allocation_rng=FALSE) {
   X <- net$A
   automatic <- identical(init,"AUTO")
@@ -423,7 +423,7 @@
   stopifnot(length(z)==nrow(X), all(z==floor(z)), all(z>=0 & z<G))
   # The reference driver restarts the chain's RNG after obtaining its partition.
   if (automatic && !is.null(seed)) set.seed(seed)
-  gibbs_cpp(.prepared_network(net),G,iterations,z,n_dirichlet,a0,net$directed,burnin,progress,
+  gibbs_cpp(.prepared_network(net),G,iterations,z,alpha,a0,net$directed,burnin,progress,
             sampler=="collapsed",keep_parameters,capture_allocation_rng)
 }
 
@@ -559,8 +559,8 @@
 #'   sampling and continues with the requested number of draws.
 #' @param relabel Align retained draws by fixed-pivot ECR by default.
 #'   Set to FALSE to return the original sampled labels.
-#'   The pivot is the restricted MAP allocation described below.
-#'   Only clusters with identical Dirichlet shapes can exchange labels. Among
+#'   The pivot is the allocation selected by \code{membership_method}.
+#'   All cluster labels are exchangeable under the symmetric prior. Among
 #'   permutations with equal agreement, ECR prefers the one fixing more labels.
 #' @param burnin Number of initial sweeps to discard before returning or aligning
 #'   draws. Each chain runs \code{burnin + iterations} sweeps.
@@ -583,19 +583,25 @@
 #'   multiple chains, chain \eqn{j} uses integer seed \code{seed + (j - 1)}.
 #'   Each chain receives the full burn-in and retained iteration counts.
 #' @param nb_rep_init Number of starts for ordinary or mini-batch K-means (default 10).
-#' @param n_dirichlet By default each cluster has shape \code{n0}. For custom
-#'   shapes, supply a vector of length \code{G} for a single fit or a list of
-#'   shape vectors in the same order as the requested cluster counts.
-#' @param n0 Positive Dirichlet shape per cluster for the symmetric default prior.
+#' @param n0 Positive common shape of the symmetric Dirichlet prior on cluster proportions.
 #' @param a0 Positive shape for both parameters of the symmetric beta prior.
 #' @param sampler The default, \code{"uncollapsed"}, samples and returns
 #'   cluster proportions and block edge probabilities. Set \code{sampler = "collapsed"}
 #'   to integrate out these parameters during each vertex update.
 #'   The selected sampler also generates any auxiliary chains used for evidence.
+#' @param membership_method How to choose the displayed partition from draws with
+#'   maximum observed occupancy. The default \code{"map"} selects the largest
+#'   collapsed log joint score. The alternatives \code{"vi"} and \code{"binder"}
+#'   minimize the Jensen lower bound on posterior expected variation of information
+#'   and expected equal-cost Binder loss, respectively. Both use the same eligible
+#'   draws to estimate co-clustering probabilities and as candidate partitions
+#'   (the sampled-draw search in \pkg{mcclust.ext}). The earliest minimizer is
+#'   retained on ties. The calculation pools equivalent partitions with their
+#'   frequencies and does not require a dense node-by-node similarity matrix.
 #' @return A single cluster count returns a \code{BayesSBM_fit}. Multiple counts
 #' return a \code{BayesSBM_fits} list in the requested order, named by cluster
 #' count. For example, \code{fits[["6"]]} retrieves the six-cluster fit.
-#' When all counts are distinct and have finite marginal likelihood estimates,
+#' When multiple distinct counts are fitted and all marginal likelihood estimates are finite,
 #' fitting prints the top three counts (or fewer if fewer were fitted) and their
 #' posterior percentages under a uniform prior, even on assignment. See
 #' \code{\link{probabilities}} for the full table.
@@ -606,11 +612,10 @@
 #'   retained sweep, with labels from zero to \code{G - 1} in fitted vertex
 #'   order. Each score is the natural log joint mass of the graph and its
 #'   allocation given \code{G}, integrating out the model parameters.}
-#'   \item{\code{membership}}{Integer vector giving the restricted sampled MAP.
-#'   Among the retained draws with the most occupied clusters, choose the one
-#'   with the largest \code{lps}, taking the earliest in a tie. The maximum
-#'   observed occupancy can be smaller than \code{G}. This rule applies for
-#'   either value of \code{relabel}. Evidence estimation uses all retained draws.}
+#'   \item{\code{membership}, \code{membership_method}}{Integer node membership
+#'   vector and the method that selected it. The maximum observed occupancy can
+#'   be smaller than \code{G}. Selection applies for either value of \code{relabel}.
+#'   Evidence estimation uses all retained draws.}
 #'   \item{\code{membership_matrix}, \code{membership_draws}}{When relabelling
 #'   is enabled, the node-by-cluster matrix contains membership frequencies
 #'   conditional on the maximum observed occupancy. The integer vector gives
@@ -661,8 +666,7 @@
 #' single estimate of \eqn{\log p(Y\mid G)}. An estimation failure produces
 #' a warning and \code{NA_real_}, preserving the sampled allocations.
 #' For one cluster the value is exact. For fully occupied draws the estimator uses
-#' split-sample THAMES with symmetric Dirichlet shapes, or the labelled scores
-#' in \code{thamesblock::ChibPartition} with unequal shapes. The general THAMES
+#' split-sample THAMES. The general THAMES
 #' routine is \code{thamesblock::thamesblock}. Both
 #' estimators return log reciprocal evidence, which is negated here.
 #' For two fully occupied clusters with exchangeable labels, BayesSBM computes the
@@ -685,8 +689,8 @@
 #' held-out draws gives THAMES infinite estimated variance.
 #'
 #' For empty draws beyond the exchangeable binary case, BayesSBM builds a
-#' product truncation set from the ECR-aligned training half. Within each
-#' Dirichlet shape class, labels without a fixed node share the same allowed
+#' product truncation set from the ECR-aligned training half. All
+#' labels without a fixed node share the same allowed
 #' nodes. This allows exact counting of the distinct permuted boxes even when
 #' labels are absent. The eleven training-score cutoffs share one uniform sample.
 #'
@@ -695,9 +699,8 @@
 #' \eqn{\log Z_G = \log Z_{G-1} + \log P(N_h=0) - \log P(N_h=0\mid Y)}.
 #' The posterior probability of emptiness uses all retained draws before ECR
 #' relabelling or selection by occupancy. Auxiliary chains use the same graph, edge
-#' priors, sweep count and burn-in, and the remaining Dirichlet shapes. The most
-#' frequently empty label is dropped, pooling emptiness over labels with its
-#' shape. Within a call, compatible models share their lower-model evidence estimate.
+#' priors, sweep count, burn-in and common Dirichlet shape. The empty-label
+#' probability is estimated by averaging over all labels. Within a call, compatible models share their lower-model evidence estimate.
 #' Auxiliary chains start from the supplied seed so separate and joint fits use the
 #' same baseline. Auxiliary chains use automatic initialization when a custom initial
 #' allocation was supplied. Rare empty events increase Monte Carlo uncertainty.
@@ -713,10 +716,12 @@
 #' @importFrom stats cutree dist hclust kmeans
 #' @export
 ClustSBM <- function(Y,G=2:20,init="AUTO",iterations=1000,seed=2025,nb_rep_init=10,
-                          n_dirichlet=NULL,n0=1,a0=1,
+                          n0=1,a0=1,
                           relabel=TRUE,burnin=2000L,estimate_evidence=TRUE,cores=1L,
-                          progress=interactive(),sampler=c("uncollapsed","collapsed"),chains=1L) {
+                          progress=interactive(),sampler=c("uncollapsed","collapsed"),chains=1L,
+                          membership_method=c("map","vi","binder")) {
   sampler <- match.arg(sampler)
+  membership_method <- match.arg(membership_method)
   if (!is.list(init)) init <- match.arg(toupper(init),c("AUTO","HCLUST","KMEANS","RANDOM"))
   # R would otherwise partially match the old names to a0 and burnin.
   supplied <- match.call(function(...) NULL, expand.dots=FALSE)$...
@@ -742,13 +747,7 @@ ClustSBM <- function(Y,G=2:20,init="AUTO",iterations=1000,seed=2025,nb_rep_init=
             is.numeric(burnin), length(burnin)==1L, is.finite(burnin),
             burnin==floor(burnin), burnin>=0,
             as.double(iterations)+burnin <= .Machine$integer.max)
-  if (is.null(n_dirichlet)) {
-    priors <- lapply(G,function(k) rep(n0,k))
-  } else {
-    priors <- if (is.list(n_dirichlet)) n_dirichlet else list(n_dirichlet)
-    if (length(priors)!=length(G) || any(lengths(priors)!=G))
-      stop("Supply one Dirichlet shape per cluster and, for multiple G values, one vector per fit in G order")
-  }
+  priors <- lapply(G,function(k) rep(n0,k))
 
   nodes <- nrow(net$A)
   # Within this fit each graph-based initializer uses the same profile columns.
@@ -863,7 +862,11 @@ ClustSBM <- function(Y,G=2:20,init="AUTO",iterations=1000,seed=2025,nb_rep_init=
     eligible <- which(fit$occupied == max(fit$occupied))
     fit$occupied <- NULL
     fit$empty <- NULL
-    pivot <- .restricted_map(fit,eligible)
+    fit$membership_method <- membership_method
+    pivot <- if (membership_method=="map") .restricted_map(fit,eligible) else {
+      index <- consensus_draw_cpp(fit$clusterList,eligible,k,membership_method=="vi")
+      fit$clusterList[[index]]
+    }
     fit$membership <- as.integer(pivot)
     fit$metagraph <- .metagraph(net,k,fit$membership)
     if (relabel) {
@@ -896,6 +899,7 @@ ClustSBM <- function(Y,G=2:20,init="AUTO",iterations=1000,seed=2025,nb_rep_init=
     fits[[i]] <- finalized
   }
   if (progress) cat("\n", file=stderr())
+  if (length(G)==1L) return(fits[[1L]])
   names(fits) <- as.character(G)
   if (estimate_evidence) {
     if (anyDuplicated(G)) {
@@ -906,6 +910,5 @@ ClustSBM <- function(Y,G=2:20,init="AUTO",iterations=1000,seed=2025,nb_rep_init=
       probabilities(fits)
     }
   }
-  if (length(G)==1L) return(fits[[1L]])
   structure(fits, class = c("BayesSBM_fits", "list"))
 }

@@ -60,12 +60,12 @@ stopifnot(cmp$method=="Nobile",cmp$p0_log_variance<cmp$thames_log_variance,
 
 # For two vertices the independent edge priors give only two likelihoods:
 # the vertices share a group, or they are assigned to distinct groups.
-alpha <- c(.5,1,2)
-same <- sum(alpha*(alpha+1))/(sum(alpha)*(sum(alpha)+1))
+n0 <- .5
+same <- (n0+1)/(3*n0+1)
 for (directed in c(FALSE,TRUE)) {
   edge <- igraph::graph_from_edgelist(matrix(1:2,nrow=1),directed=directed)
   p <- if (directed) same*(1/5)+(1-same)*(1/4) else 1/2
-  fit <- ClustSBM(edge,3,n_dirichlet=alpha,a0=2,iterations=16000,
+  fit <- ClustSBM(edge,3,n0=n0,a0=2,iterations=16000,
                        burnin=1000,seed=28)
   stopifnot(abs(fit$log_marginal_likelihood-log(p))<0.08)
   one <- ClustSBM(edge,1,a0=2,iterations=1, burnin=0)
@@ -82,7 +82,9 @@ stopifnot(abs(fit$log_marginal_likelihood)<1e-10,
           fit$evidence_comparison$p0_log_variance==0,
           fit$evidence_comparison$thames_log_variance==0)
 forward <- function(...) ClustSBM(g,1,...)
-stopifnot(!any(c("a","b") %in% names(formals(ClustSBM))),
+stopifnot(!any(c("a","b","n_dirichlet") %in% names(formals(ClustSBM))),
+          inherits(try(forward(n_dirichlet=1),silent=TRUE),"try-error"),
+          inherits(try(forward(n0=c(1,2)),silent=TRUE),"try-error"),
           inherits(try(forward(a=2),silent=TRUE),"try-error"),
           inherits(try(forward(b=2),silent=TRUE),"try-error"))
 raw <- ClustSBM(g,4,n0=.7,iterations=6, burnin=0,estimate_evidence=FALSE)

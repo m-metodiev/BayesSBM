@@ -12,7 +12,7 @@
 
 #' Summarize observed edges under a fixed partition
 #'
-#' Complete-data maximum likelihood estimates at the sampled MAP allocation.
+#' Complete-data maximum likelihood estimates at the selected membership allocation.
 #'
 #' @param net Validated network list with adjacency A, direction flag and optional
 #'   process-local cache.

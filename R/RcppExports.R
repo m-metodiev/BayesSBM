@@ -39,6 +39,18 @@ repeated_allocation_cpp <- function(samples) {
     .Call(`_BayesSBM_repeated_allocation_cpp`, samples)
 }
 
+#' Select a sampled partition by the VI lower bound or equal-cost Binder loss
+#'
+#' @param draws List of retained allocation rows.
+#' @param eligible One-based indices of maximum-occupancy draws in chronological order.
+#' @param groups Number of available labels.
+#' @param vi Use the Jensen VI objective if true, or Binder loss otherwise.
+#' @return Original one-based draw index of the minimum-loss candidate.
+#' @noRd
+consensus_draw_cpp <- function(draws, eligible, groups, vi) {
+    .Call(`_BayesSBM_consensus_draw_cpp`, draws, eligible, groups, vi)
+}
+
 #' Index shared allocation objects for socket serialization
 #'
 #' R's socket serializer writes every integer matrix in the list. Index only

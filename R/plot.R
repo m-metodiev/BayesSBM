@@ -27,7 +27,7 @@
 #' @param fit Fit containing the retained draws or model summary needed here.
 #' @return Zero-based cluster assignments in fitted vertex order.
 #' @noRd
-.map_membership <- function(fit) {
+.display_membership <- function(fit) {
   membership <- fit[["membership"]]
   if (is.null(membership) || is.matrix(membership))
     return(as.integer(.restricted_map(fit)))
@@ -139,8 +139,8 @@
 #' individual-vertex plot or \code{"metagraph"} for a vertex per cluster.
 #' @return The plotted fit, invisibly. With a collection this is the selected
 #' fit. With a stored metagraph this is the supplied igraph object.
-#' @details Uses the highest-scoring retained allocation among those with the
-#' most occupied clusters. The individual-vertex plot draws each vertex in the color of its selected cluster, with
+#' @details Uses the stored \code{membership} vector chosen by \code{membership_method}
+#' during fitting. The individual-vertex plot draws each vertex in the color of its selected cluster, with
 #' a matching shape in the legend. The first 20 clusters have distinct node shapes.
 #' The shapes repeat in the same order for larger cluster counts. Displayed cluster numbers start at 1.
 #' Call \code{plot_metagraph(fit)} to draw one vertex per cluster. For a
@@ -189,7 +189,7 @@ plot.BayesSBM_fit <- function(x, y, ..., graph=x[["graph"]],
                               type=c("auto","network","metagraph","overview","atlas","matrix")) {
   type <- match.arg(type)
   if (type=="metagraph") return(invisible(plot_metagraph(x,...)))
-  assigned <- .map_membership(x)+1L
+  assigned <- .display_membership(x)+1L
   if (is.null(graph))
     stop("This saved fit has no graph. Supply the original igraph object with plot(fit, graph = g).")
   if (!igraph::is_igraph(graph) || igraph::vcount(graph)!=length(assigned))

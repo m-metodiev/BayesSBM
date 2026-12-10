@@ -44,6 +44,19 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// consensus_draw_cpp
+int consensus_draw_cpp(Rcpp::List draws, Rcpp::IntegerVector eligible, int groups, bool vi);
+RcppExport SEXP _BayesSBM_consensus_draw_cpp(SEXP drawsSEXP, SEXP eligibleSEXP, SEXP groupsSEXP, SEXP viSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< Rcpp::List >::type draws(drawsSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type eligible(eligibleSEXP);
+    Rcpp::traits::input_parameter< int >::type groups(groupsSEXP);
+    Rcpp::traits::input_parameter< bool >::type vi(viSEXP);
+    rcpp_result_gen = Rcpp::wrap(consensus_draw_cpp(draws, eligible, groups, vi));
+    return rcpp_result_gen;
+END_RCPP
+}
 // shared_draw_index_cpp
 SEXP shared_draw_index_cpp(const Rcpp::List& draws);
 RcppExport SEXP _BayesSBM_shared_draw_index_cpp(SEXP drawsSEXP) {
@@ -314,6 +327,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_BayesSBM_binary_matches_cpp", (DL_FUNC) &_BayesSBM_binary_matches_cpp, 4},
     {"_BayesSBM_binary_training_cpp", (DL_FUNC) &_BayesSBM_binary_training_cpp, 2},
     {"_BayesSBM_repeated_allocation_cpp", (DL_FUNC) &_BayesSBM_repeated_allocation_cpp, 1},
+    {"_BayesSBM_consensus_draw_cpp", (DL_FUNC) &_BayesSBM_consensus_draw_cpp, 4},
     {"_BayesSBM_shared_draw_index_cpp", (DL_FUNC) &_BayesSBM_shared_draw_index_cpp, 1},
     {"_BayesSBM_pack_worker_labels_cpp", (DL_FUNC) &_BayesSBM_pack_worker_labels_cpp, 2},
     {"_BayesSBM_unpack_worker_labels_cpp", (DL_FUNC) &_BayesSBM_unpack_worker_labels_cpp, 1},

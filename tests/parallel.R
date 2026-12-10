@@ -3,7 +3,7 @@ library(BayesSBM)
 graph <- igraph::make_ring(5, directed = TRUE)
 counts <- c(3L, 2L, 3L)
 args <- list(Y = graph, G = counts, seed = 38, init = "RANDOM",
-             n_dirichlet = list(c(.5, 1, 2), c(2, 1), c(1, 1, 1)),
+             n0 = .5,
              iterations = 75, burnin = 10)
 fields <- c("clusterList", "lps", "membership", "membership_draws",
             "membership_matrix", "log_marginal_likelihood", "evidence_comparison", "parameters", "sampler",

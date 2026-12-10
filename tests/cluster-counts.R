@@ -1,17 +1,19 @@
 library(BayesSBM)
 
 # A named collection retains the requested order and reproduces each scalar
-# call, including the evidence from empty-cluster draws and custom priors.
+# call, including the evidence from empty-cluster draws and a non-default common Dirichlet shape.
 edge <- igraph::graph_from_edgelist(matrix(1:2,nrow=1),directed=TRUE)
 counts <- c(3L,2L)
-priors <- list(c(.5,1,2),c(1,2))
-fits <- ClustSBM(edge,G=counts,n_dirichlet=priors,a0=2,seed=28,
+n0 <- .5
+fits <- ClustSBM(edge,G=counts,n0=n0,a0=2,seed=28,
                       iterations=50,burnin=10)
 stopifnot(identical(names(fits),as.character(counts)))
 for (i in seq_along(counts)) {
   f <- fits[[as.character(counts[i])]]
-  single <- ClustSBM(edge,G=counts[i],n_dirichlet=priors[[i]],a0=2,
-                          seed=28,iterations=50,burnin=10)
+  single_output <- capture.output(
+    single <- ClustSBM(edge,G=counts[i],n0=n0,a0=2,
+                       seed=28,iterations=50,burnin=10,progress=FALSE))
+  stopifnot(length(single_output)==0L)
   fields <- c("clusterList","lps","membership","membership_draws",
               "membership_matrix","log_marginal_likelihood")
   stopifnot(inherits(f,"BayesSBM_fit"),identical(f[fields],single[fields]),

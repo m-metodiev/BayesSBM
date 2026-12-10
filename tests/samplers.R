@@ -110,10 +110,9 @@ check_sweeps <- function(graph, start, sweeps, alpha=c(.4, 1.2, 2.3)) {
       sum(lgamma(alpha + tabulate(z + 1L, G)) - lgamma(alpha)) +
       sum(lbeta(a + yes, a + no) - lbeta(a, a))
   }
-  fit <- ClustSBM(graph, G, init = list(start), seed = 2851, iterations = sweeps,
-                  burnin = 0, n_dirichlet = alpha, a0 = a,
-                  sampler = "collapsed", relabel = FALSE, estimate_evidence = FALSE)
-  stopifnot(identical(fit$sampler, "collapsed"), is.null(fit$parameters))
+  set.seed(2851)
+  fit <- BayesSBM:::gibbs_cpp(A, G, sweeps, start, alpha, a, directed, collapsed=TRUE)
+  stopifnot(is.null(fit$parameters))
   set.seed(2851)
   z <- start
   for (s in seq_len(sweeps)) {

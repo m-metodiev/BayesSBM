@@ -57,6 +57,9 @@ plot(fits)
 ```
 
 For networks with 100 or more nodes, the same call shows a cluster atlas.
+By default, the plot uses the sampled MAP among draws with the most occupied clusters.
+For a consensus partition, fit with `membership_method = "vi"` or
+`membership_method = "binder"`, then call `plot(fits)` as above.
 
 ## Read the selected fit
 

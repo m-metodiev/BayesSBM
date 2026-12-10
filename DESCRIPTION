@@ -1,7 +1,7 @@
 Package: BayesSBM
 Type: Package
 Title: Gibbs Sampling for Directed and Undirected Stochastic Block Models
-Version: 0.1.0
+Version: 0.2.0
 Authors@R: c(
     person("Martin", "Metodiev", role = c("aut", "cre", "cph"),
            email = "m.metodiev@tutanota.com",

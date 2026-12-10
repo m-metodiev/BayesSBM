@@ -11,7 +11,6 @@ ClustSBM(
   iterations = 1000,
   seed = 2025,
   nb_rep_init = 10,
-  n_dirichlet = NULL,
   n0 = 1,
   a0 = 1,
   relabel = TRUE,
@@ -20,7 +19,8 @@ ClustSBM(
   cores = 1L,
   progress = interactive(),
   sampler = c("uncollapsed", "collapsed"),
-  chains = 1L
+  chains = 1L,
+  membership_method = c("map", "vi", "binder")
 )
 }
 \arguments{
@@ -70,18 +70,14 @@ for each cluster count so its fit reproduces the corresponding scalar call.}
 
 \item{nb_rep_init}{Number of starts for ordinary or mini-batch K-means (default 10).}
 
-\item{n_dirichlet}{By default each cluster has shape \code{n0}. For custom
-shapes, supply a vector of length \code{G} for a single fit or a list of
-shape vectors in the same order as the requested cluster counts.}
-
-\item{n0}{Positive Dirichlet shape per cluster for the symmetric default prior.}
+\item{n0}{Positive common shape of the symmetric Dirichlet prior on cluster proportions.}
 
 \item{a0}{Positive shape for both parameters of the symmetric beta prior.}
 
 \item{relabel}{Align retained draws by fixed-pivot ECR by default.
 Set to FALSE to return the original sampled labels.
-The pivot is the restricted MAP allocation described below.
-Only clusters with identical Dirichlet shapes can exchange labels. Among
+The pivot is the allocation selected by \code{membership_method}.
+All cluster labels are exchangeable under the symmetric prior. Among
 permutations with equal agreement, ECR prefers the one fixing more labels.}
 
 \item{burnin}{Number of initial sweeps to discard before returning or aligning
@@ -111,12 +107,22 @@ The selected sampler also generates any auxiliary chains used for evidence.}
 \item{chains}{Number of Gibbs chains per cluster count, default 1. With
 multiple chains, chain \eqn{j} uses integer seed \code{seed + (j - 1)}.
 Each chain receives the full burn-in and retained iteration counts.}
+
+\item{membership_method}{How to choose the displayed partition from draws with
+maximum observed occupancy. The default \code{"map"} selects the largest
+collapsed log joint score. The alternatives \code{"vi"} and \code{"binder"}
+minimize the Jensen lower bound on posterior expected variation of information
+and expected equal-cost Binder loss, respectively. Both use the same eligible
+draws to estimate co-clustering probabilities and as candidate partitions
+(the sampled-draw search in \pkg{mcclust.ext}). The earliest minimizer is
+retained on ties. The calculation pools equivalent partitions with their
+frequencies and does not require a dense node-by-node similarity matrix.}
 }
 \value{
 A single cluster count returns a \code{BayesSBM_fit}. Multiple counts
 return a \code{BayesSBM_fits} list in the requested order, named by cluster
 count. For example, \code{fits[["6"]]} retrieves the six-cluster fit.
-When all counts are distinct and have finite marginal likelihood estimates,
+When multiple distinct counts are fitted and all marginal likelihood estimates are finite,
 fitting prints the top three counts (or fewer if fewer were fitted) and their
 posterior percentages under a uniform prior, even on assignment. See
 \code{\link{probabilities}} for the full table.
@@ -127,11 +133,10 @@ Each single fit contains the following components:
   retained sweep, with labels from zero to \code{G - 1} in fitted vertex
   order. Each score is the natural log joint mass of the graph and its
   allocation given \code{G}, integrating out the model parameters.}
-  \item{\code{membership}}{Integer vector giving the restricted sampled MAP.
-  Among the retained draws with the most occupied clusters, choose the one
-  with the largest \code{lps}, taking the earliest in a tie. The maximum
-  observed occupancy can be smaller than \code{G}. This rule applies for
-  either value of \code{relabel}. Evidence estimation uses all retained draws.}
+  \item{\code{membership}, \code{membership_method}}{Integer node membership
+  vector and the method that selected it. The maximum observed occupancy can
+  be smaller than \code{G}. Selection applies for either value of \code{relabel}.
+  Evidence estimation uses all retained draws.}
   \item{\code{membership_matrix}, \code{membership_draws}}{When relabelling
   is enabled, the node-by-cluster matrix contains membership frequencies
   conditional on the maximum observed occupancy. The integer vector gives
@@ -198,8 +203,7 @@ With \code{estimate_evidence = TRUE}, \code{fit$log_marginal_likelihood} is a
 single estimate of \eqn{\log p(Y\mid G)}. An estimation failure produces
 a warning and \code{NA_real_}, preserving the sampled allocations.
 For one cluster the value is exact. For fully occupied draws the estimator uses
-split-sample THAMES with symmetric Dirichlet shapes, or the labelled scores
-in \code{thamesblock::ChibPartition} with unequal shapes. The general THAMES
+split-sample THAMES. The general THAMES
 routine is \code{thamesblock::thamesblock}. Both
 estimators return log reciprocal evidence, which is negated here.
 For two fully occupied clusters with exchangeable labels, BayesSBM computes the
@@ -222,8 +226,8 @@ estimated truncation volume. A split with too few draws or no supported
 held-out draws gives THAMES infinite estimated variance.
 
 For empty draws beyond the exchangeable binary case, BayesSBM builds a
-product truncation set from the ECR-aligned training half. Within each
-Dirichlet shape class, labels without a fixed node share the same allowed
+product truncation set from the ECR-aligned training half. All
+labels without a fixed node share the same allowed
 nodes. This allows exact counting of the distinct permuted boxes even when
 labels are absent. The eleven training-score cutoffs share one uniform sample.
 
@@ -232,9 +236,8 @@ for the adjacent-model identity
 \eqn{\log Z_G = \log Z_{G-1} + \log P(N_h=0) - \log P(N_h=0\mid Y)}.
 The posterior probability of emptiness uses all retained draws before ECR
 relabelling or selection by occupancy. Auxiliary chains use the same graph, edge
-priors, sweep count and burn-in, and the remaining Dirichlet shapes. The most
-frequently empty label is dropped, pooling emptiness over labels with its
-shape. Within a call, compatible models share their lower-model evidence estimate.
+priors, sweep count, burn-in and common Dirichlet shape. The empty-label
+probability is estimated by averaging over all labels. Within a call, compatible models share their lower-model evidence estimate.
 Auxiliary chains start from the supplied seed so separate and joint fits use the
 same baseline. Auxiliary chains use automatic initialization when a custom initial
 allocation was supplied. Rare empty events increase Monte Carlo uncertainty.
